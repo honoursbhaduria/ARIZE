@@ -78,25 +78,37 @@ For production, use managed Postgres (Neon/Supabase/Render Postgres).
 ## 6) Health Checks
 
 - Django: `https://<django-service>.onrender.com/api/health/`
+- Django + DB connectivity check: `https://<django-service>.onrender.com/api/health/?db=1`
 - FastAPI: `https://<fastapi-service>.onrender.com/health`
 
 If both are healthy and frontend env vars are correct, app is deployment-ready.
 
 ---
 
-## 7) Keep-Alive Cron (Render)
+## 7) Keep-Alive Cron (Supabase + Render)
 
-This repo includes a Render cron service in `render.yaml`:
+Supabase pauses free-tier projects after 7 days of inactivity. This repo supports two ways to run `scripts/keepalive.py`:
+
+### Option A: GitHub Actions (Recommended, Free)
+
+Workflow file: `.github/workflows/supabase-keepalive.yml` (runs daily at 06:00 UTC and supports manual runs via `workflow_dispatch`).
+
+Add these **Repository Secrets** in GitHub (**Settings -> Secrets and variables -> Actions**):
+
+- `SUPABASE_URL` (e.g. `https://<project-ref>.supabase.co`)
+- `SUPABASE_ANON_KEY` (publishable/anon key)
+- `DATABASE_URL` (optional, recommended: runs `SELECT 1` directly against Postgres)
+- `KEEPALIVE_DJANGO_URL` (optional, e.g. `https://<django-service>.onrender.com/api/health/?db=1`)
+- `KEEPALIVE_FASTAPI_URL` (optional, e.g. `https://<fastapi-service>.onrender.com/health`)
+
+### Option B: Render Cron Service
+
+`render.yaml` also defines a Render cron service:
 
 - Service name: `ai-arena-keepalive`
-- Schedule: every 5 minutes
+- Schedule: every 5 minutes (`*/5 * * * *`)
 - Command: `python scripts/keepalive.py`
 
-It pings:
+Set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `DATABASE_URL`, `KEEPALIVE_DJANGO_URL`, and `KEEPALIVE_FASTAPI_URL` in Render after your first deploy.
 
-- `KEEPALIVE_DJANGO_URL`
-- `KEEPALIVE_FASTAPI_URL`
-
-Update these env vars to your real Render URLs after your first deploy.
-
-Note: this reduces idle cold starts, but free-tier behavior can still vary by platform policy.
+Note: this reduces idle cold starts and prevents Supabase auto-pausing, though platform free-tier policies can still apply.

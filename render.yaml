@@ -48,3 +48,9 @@ services:
         value: ""
       - key: KEEPALIVE_FASTAPI_URL
         value: ""
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false

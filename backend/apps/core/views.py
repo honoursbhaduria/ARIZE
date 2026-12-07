@@ -6,7 +6,7 @@ from datetime import timedelta
 
 import httpx
 
-from django.db import IntegrityError
+from django.db import IntegrityError, connection
 from django.db.models import Avg, Count, Q, Sum
 from django.utils import timezone
 from rest_framework import permissions, status
@@ -96,7 +96,19 @@ class HealthView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def get(self, request):
-        return Response({'status': 'ok', 'service': 'beasttrack-api'})
+        payload = {'status': 'ok', 'service': 'beasttrack-api'}
+        if request.query_params.get('db') in ('1', 'true', 'yes'):
+            try:
+                with connection.cursor() as cursor:
+                    cursor.execute('SELECT 1')
+                    cursor.fetchone()
+                payload['database'] = 'ok'
+            except Exception:
+                return Response(
+                    {'status': 'error', 'service': 'beasttrack-api', 'database': 'unavailable'},
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
+        return Response(payload)
 
 
 class SignupView(APIView):

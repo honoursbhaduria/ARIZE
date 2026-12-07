@@ -1,0 +1,36 @@
+name: Supabase & Backend Keepalive
+
+on:
+  schedule:
+    # Run daily at 06:00 UTC to prevent Supabase free-tier auto-pausing (7-day limit).
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Postgres client when DATABASE_URL is configured
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -n "$DATABASE_URL" ]; then
+            pip install --no-cache-dir "psycopg[binary]>=3.2.2"
+          fi
+
+      - name: Ping Supabase and Render services
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || vars.SUPABASE_ANON_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          KEEPALIVE_DJANGO_URL: ${{ secrets.KEEPALIVE_DJANGO_URL || vars.KEEPALIVE_DJANGO_URL }}
+          KEEPALIVE_FASTAPI_URL: ${{ secrets.KEEPALIVE_FASTAPI_URL || vars.KEEPALIVE_FASTAPI_URL }}
+        run: python scripts/keepalive.py --strict

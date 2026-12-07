@@ -280,3 +280,24 @@ class ChatFallbackLabelTests(TestCase):
         with mock.patch('apps.core.services.groq_chat_completion', return_value=None):
             result = build_rag_response('hello', {'profile': {}, 'recent': {}})
         self.assertEqual(result['source'], 'fallback')
+
+
+class HealthCheckTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+
+    def test_health_returns_ok_without_db_flag(self):
+        res = self.client.get('/api/health/')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json(), {'status': 'ok', 'service': 'beasttrack-api'})
+
+    def test_health_with_db_flag_checks_database(self):
+        res = self.client.get('/api/health/?db=1')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json(), {'status': 'ok', 'service': 'beasttrack-api', 'database': 'ok'})
+
+    def test_health_with_db_flag_returns_503_on_db_error(self):
+        with mock.patch('apps.core.views.connection.cursor', side_effect=RuntimeError('db down')):
+            res = self.client.get('/api/health/?db=1')
+        self.assertEqual(res.status_code, 503)
+        self.assertEqual(res.json()['database'], 'unavailable')
